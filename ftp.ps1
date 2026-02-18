@@ -410,7 +410,7 @@ class ZFtpClient {
 
     hidden [void] CheckOutput([string[]] $output, [bool] $strict) {
         foreach ($line in $output) {
-            if ($line -match "Connection refused|Connection timed out|Unknown host") {
+            if ($line -match "Connection refused|Connection timed out|Unknown host|接続が拒否されました|接続がタイムアウトしました|不明なホスト|接続されていません") {
                 throw "FTP接続エラー: $line"
             }
             if ($line -match "^530 ") { throw "FTP認証エラー: $line" }
