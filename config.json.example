@@ -1,0 +1,19 @@
+{
+  "hosts": {
+    "LPAR1": {
+      "ipAddr": "192.0.2.10",
+      "userID": "MYUSER",
+      "password": "MYPASS"
+    },
+    "LPAR2": {
+      "ipAddr": "192.0.2.11"
+    }
+  },
+  "extensionMap": {
+    "JCLLIB$": "jcl",
+    "SOURCE$": "cbl",
+    "COPY$": "cpy",
+    "MACLIB$": "hlasm",
+    ".*\\.CPRT\\..*SOURCE$": "cbl"
+  }
+}

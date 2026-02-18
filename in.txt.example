@@ -1,0 +1,6 @@
+# DSN[,拡張子,SBCS]
+# 拡張子: 省略可（例: cbl, jcl）。ドット不要
+# SBCS: 省略可（930 or 939）。省略時はグローバル値
+YOUR.PROJECT.JCLLIB
+YOUR.PROJECT.SOURCE,cbl,930
+YOUR.PROJECT.MACLIB,,939

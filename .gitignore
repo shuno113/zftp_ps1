@@ -1,0 +1,15 @@
+# 認証情報を含みうる設定ファイル
+config.json
+
+# 環境固有の入力ファイル
+in.txt
+in/
+
+# ダウンロード出力
+out/
+
+# FTPログ（ユーザID等を含む）
+log/
+
+# Claude Code ローカル設定
+.claude/
