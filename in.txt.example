@@ -1,6 +1,13 @@
 # DSN[,拡張子,SBCS]
 # 拡張子: 省略可（例: cbl, jcl）。ドット不要
 # SBCS: 省略可（930 or 939）。省略時はグローバル値
+#
+# メンバー指定: DSN(MEM1,MEM2,...) で特定メンバーのみ取得
+# 省略時は全メンバーをダウンロード（従来動作）
 YOUR.PROJECT.JCLLIB
 YOUR.PROJECT.SOURCE,cbl,930
 YOUR.PROJECT.MACLIB,,939
+
+# メンバー指定の例
+YOUR.PROJECT.SOURCE(MYPROG),cbl,930
+YOUR.PROJECT.SOURCE(MYPROG,SUB01,SUB02),cbl

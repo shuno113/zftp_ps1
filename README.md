@@ -22,7 +22,7 @@ zftp_ps1/
 1. 入力ファイルから DSN（データセット名）リストを読み込む（CSV 形式対応）
 2. DSN の文字バリデーションを実施
 3. FTP で z/OS ホストに接続し、各 DSN のメタ情報（RECFM / LRECL / DSORG）を取得
-4. PO（PDS）データセットの場合はメンバー一覧を取得
+4. PO（PDS）データセットの場合はメンバー一覧を取得（メンバー指定時はスキップ）
 5. ローカルに DSN 名に対応したディレクトリ構造を作成
 6. 全データセット／メンバーをダウンロード（SBCS をファイルごとに切り替え）
 7. ダウンロードしたファイルに拡張子を自動付与
@@ -159,11 +159,15 @@ MYPROJ.MUSR.RELEASE.JCLLIB
 MYPROJ.OUSR.RELEASE.SOURCE,cbl,930
 MYPROJ.OUSR.RELEASE.MACLIB,,939
 MYPROJ.OUSR.RELEASE.DATA,dat
+
+# メンバー指定: 特定メンバーのみ取得（FTP ls をスキップ）
+MYPROJ.OUSR.RELEASE.SOURCE(MYPROG),cbl,930
+MYPROJ.OUSR.RELEASE.SOURCE(MYPROG,SUB01,SUB02),cbl
 ```
 
 | 列 | 必須 | 説明 |
 |---|---|---|
-| 1 | 必須 | DSN（データセット名） |
+| 1 | 必須 | DSN（データセット名）。`DSN(MEM1,MEM2,...)` でメンバー指定可 |
 | 2 | 省略可 | 拡張子（ドットなし、英小文字・数字のみ、最大10文字） |
 | 3 | 省略可 | SBCS（930 or 939） |
 
@@ -171,6 +175,18 @@ MYPROJ.OUSR.RELEASE.DATA,dat
 - 空行は無視
 - DSN は自動的に大文字に変換される
 - DSN に使用可能な文字: `A-Z` `0-9` `@` `#` `$` `.` `%` `*`
+
+### メンバー指定
+
+PO（PDS）データセットに対して、ダウンロードするメンバーを明示的に指定できる。
+
+- `DSN(MEM1)` — 単一メンバーのみ取得
+- `DSN(MEM1,MEM2,SUB01)` — 複数メンバーを取得
+- メンバー指定なし — 従来どおり全メンバーをダウンロード
+
+メンバー名ルール: 英大文字・数字・国別文字（`@` `#` `$`）、最大8文字。
+
+メンバーを明示指定した PO は FTP ls（メンバー一覧取得）をスキップするため、大量メンバーを持つ PDS から少数だけ取得する場合に効率的。
 
 ### SBCS の解決順序
 
@@ -387,7 +403,7 @@ ftp.ps1（エントリポイント）
 ```
 入力ファイル
   ↓ ZFtpInputParser.Parse()
-PSCustomObject[] { DsName, Extension, Sbcs, LineNumber }
+PSCustomObject[] { DsName, Extension, Sbcs, Members, LineNumber }
   ↓ ZFtpInputParser.Validate()
   ↓ ZFtpDownloader.GetDatasetInfo()   [FTP dir — ワイルドカード紐づけ]
   ↓ ZFtpDownloader.GetMemberList()    [FTP ls]

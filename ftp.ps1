@@ -251,6 +251,13 @@ class ZFtpInputParser {
 
             $parts = $line.Split(",")
             $dsName = $parts[0].Trim().ToUpper()
+            $members = $null
+
+            if ($dsName -match '^\s*([^(]+)\(([^)]+)\)\s*$') {
+                $dsName = $Matches[1].Trim()
+                $members = @($Matches[2] -split ',' | ForEach-Object { $_.Trim() })
+            }
+
             $extension = $null
             $sbcs = $null
 
@@ -272,6 +279,7 @@ class ZFtpInputParser {
                 DsName     = $dsName
                 Extension  = $extension
                 Sbcs       = $sbcs
+                Members    = $members
                 LineNumber = $lineNum
             })
         }
@@ -294,6 +302,13 @@ class ZFtpInputParser {
                     }
                 }
                 throw "行$($entry.LineNumber): DSN に不正な文字が含まれています: '$($entry.DsName)' (不正文字: $($invalid -join ', '))"
+            }
+            if ($entry.Members) {
+                foreach ($m in $entry.Members) {
+                    if ($m -cnotmatch '^[A-Z0-9@#$]{1,8}$') {
+                        throw "行$($entry.LineNumber): メンバー名が不正です: '$m'"
+                    }
+                }
             }
         }
     }
@@ -657,9 +672,13 @@ class ZFtpDownloader {
             $this.Logger.Info("--- DS情報取得 ---")
             $datasets = $this.GetDatasetInfo($entries)
 
-            # 3. メンバー一覧取得（PO のみ）
-            $poDatasets = @($datasets.Values | Where-Object { $_.DsOrg -eq "PO" })
-            if ($poDatasets.Count -gt 0) {
+            # 3. メンバー一覧取得（明示メンバー未指定の PO のみ）
+            $poExplicit = @($datasets.Values | Where-Object { $_.DsOrg -eq "PO" -and $_.Members.Count -gt 0 })
+            foreach ($ds in $poExplicit) {
+                $this.Logger.OK("$($ds.DsName): メンバー指定 $($ds.Members.Count)件")
+            }
+            $poNeedListing = @($datasets.Values | Where-Object { $_.DsOrg -eq "PO" -and $_.Members.Count -eq 0 })
+            if ($poNeedListing.Count -gt 0) {
                 $this.Logger.Info("--- メンバー一覧取得 ---")
                 $this.GetMemberList($datasets)
             }
@@ -793,6 +812,11 @@ class ZFtpDownloader {
             }
             if ($props["DsOrg"] -eq "PO") {
                 $props["Members"] = [System.Collections.Generic.List[string]]::new()
+                if ($matchedEntry -and $matchedEntry.Members) {
+                    foreach ($m in $matchedEntry.Members) {
+                        $props["Members"].Add($m)
+                    }
+                }
             }
             $datasets[$dsName] = New-Object PSObject -Property $props
             $orgInfo = "$($props['DsOrg']), RECFM=$($props['RecFm']), LRECL=$($props['LRecL'])"
@@ -808,7 +832,7 @@ class ZFtpDownloader {
     hidden [void] GetMemberList([hashtable] $datasets) {
         $builder = [ZFtpCommandBuilder]::new($this.IpAddr, $this.UserID, $this.Password)
         $null = $builder.AddSite("sbd=(939,932)").AddType("b 1 s s")
-        $poDatasets = @($datasets.Values | Where-Object { $_.DsOrg -eq "PO" })
+        $poDatasets = @($datasets.Values | Where-Object { $_.DsOrg -eq "PO" -and $_.Members.Count -eq 0 })
         foreach ($ds in $poDatasets) {
             $null = $builder.AddLs("$($ds.DsName)(*)")
         }
