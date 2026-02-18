@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 FTPダウンロードツール
 
@@ -89,9 +89,9 @@ class ZFtpLogger {
     hidden [System.Management.Automation.PSCmdlet] $Cmdlet
     hidden [System.IO.StreamWriter] $LogWriter
 
-    ZFtpLogger([string] $logDir, [System.Management.Automation.PSCmdlet] $cmdlet) {
+    ZFtpLogger([string] $logDir, [System.Management.Automation.PSCmdlet] $psCmdlet) {
         $this.LogDir = $logDir
-        $this.Cmdlet = $cmdlet
+        $this.Cmdlet = $psCmdlet
         $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
         if (!(Test-Path $logDir)) {
             New-Item -ItemType Directory -Path $logDir -Force | Out-Null
@@ -322,27 +322,27 @@ class ZFtpCommandBuilder {
         $this.Commands.Add("verbose")
     }
 
-    [ZFtpCommandBuilder] Site([string] $params) {
+    [ZFtpCommandBuilder] AddSite([string] $params) {
         $this.Commands.Add("li site $params")
         return $this
     }
 
-    [ZFtpCommandBuilder] Type([string] $params) {
+    [ZFtpCommandBuilder] AddType([string] $params) {
         $this.Commands.Add("li type $params")
         return $this
     }
 
-    [ZFtpCommandBuilder] Dir([string] $dsn) {
+    [ZFtpCommandBuilder] AddDir([string] $dsn) {
         $this.Commands.Add("dir '$dsn'")
         return $this
     }
 
-    [ZFtpCommandBuilder] Ls([string] $dsn) {
+    [ZFtpCommandBuilder] AddLs([string] $dsn) {
         $this.Commands.Add("ls '$dsn'")
         return $this
     }
 
-    [ZFtpCommandBuilder] Get([string] $remotePath, [string] $localPath) {
+    [ZFtpCommandBuilder] AddGet([string] $remotePath, [string] $localPath) {
         $this.Commands.Add("get '$remotePath' $localPath")
         return $this
     }
@@ -603,7 +603,7 @@ class ZFtpDownloader {
         [int] $sbcs,
         [ZFtpConfig] $config,
         [bool] $force,
-        [System.Management.Automation.PSCmdlet] $cmdlet
+        [System.Management.Automation.PSCmdlet] $psCmdlet
     ) {
         $this.Client = $client
         $this.Converter = $converter
@@ -616,11 +616,10 @@ class ZFtpDownloader {
         $this.OutputPath = $outputPath
         $this.Sbcs = $sbcs
         $this.Force = $force
-        $this.Cmdlet = $cmdlet
+        $this.Cmdlet = $psCmdlet
     }
 
     [void] Run() {
-        $cmdlet = $this.Cmdlet
         $sbcsLabel = if ($this.Sbcs -eq 939) { "英字" } else { "カナ" }
         $totalFiles = 0
         $failedFiles = 0
@@ -658,7 +657,7 @@ class ZFtpDownloader {
             }
 
             # -WhatIf チェック
-            if (-not $cmdlet.ShouldProcess(
+            if (-not $this.Cmdlet.ShouldProcess(
                 "$totalFiles ファイルを $($this.OutputPath) にダウンロード",
                 "ダウンロード実行")) {
                 $this.Logger.Info("--- WhatIf: ダウンロード対象一覧 ---")
@@ -679,7 +678,7 @@ class ZFtpDownloader {
             # 4. 出力先ディレクトリの非空チェック
             if ((Test-Path $this.OutputPath) -and @(Get-ChildItem -Path $this.OutputPath -Recurse -File).Count -gt 0) {
                 if (-not $this.Force) {
-                    if (-not $cmdlet.ShouldContinue(
+                    if (-not $this.Cmdlet.ShouldContinue(
                         "出力先 '$($this.OutputPath)' にファイルが存在します。処理を続行しますか？",
                         "出力先ディレクトリが空ではありません")) {
                         $this.Logger.Warn("ユーザーにより中断されました")
@@ -698,7 +697,7 @@ class ZFtpDownloader {
             $failedFiles = $this.Download($this.OutputPath, $this.Sbcs, $datasets)
 
             # 7. 拡張子判定・文字コード変換（単一パス）
-            $doConvert = $cmdlet.ShouldProcess($this.OutputPath, "文字コード変換")
+            $doConvert = $this.Cmdlet.ShouldProcess($this.OutputPath, "文字コード変換")
             $this.Logger.Info("--- 拡張子判定・文字コード変換 ---")
             $this.ProcessFiles($this.OutputPath, $datasets, $doConvert)
 
@@ -740,9 +739,9 @@ class ZFtpDownloader {
 
     hidden [hashtable] GetDatasetInfo([PSObject[]] $entries) {
         $builder = [ZFtpCommandBuilder]::new($this.IpAddr, $this.UserID, $this.Password)
-        $null = $builder.Site("sbd=(939,932)").Type("b 1 s s")
+        $null = $builder.AddSite("sbd=(939,932)").AddType("b 1 s s")
         foreach ($entry in $entries) {
-            $null = $builder.Dir($entry.DsName)
+            $null = $builder.AddDir($entry.DsName)
         }
         $commands = $builder.Build()
 
@@ -791,10 +790,10 @@ class ZFtpDownloader {
 
     hidden [void] GetMemberList([hashtable] $datasets) {
         $builder = [ZFtpCommandBuilder]::new($this.IpAddr, $this.UserID, $this.Password)
-        $null = $builder.Site("sbd=(939,932)").Type("b 1 s s")
+        $null = $builder.AddSite("sbd=(939,932)").AddType("b 1 s s")
         $poDatasets = @($datasets.Values | Where-Object { $_.DsOrg -eq "PO" })
         foreach ($ds in $poDatasets) {
-            $null = $builder.Ls("$($ds.DsName)(*)")
+            $null = $builder.AddLs("$($ds.DsName)(*)")
         }
         $commands = $builder.Build()
 
@@ -860,14 +859,14 @@ class ZFtpDownloader {
 
         # FTP コマンド構築（SBCS 都度切替）
         $builder = [ZFtpCommandBuilder]::new($this.IpAddr, $this.UserID, $this.Password)
-        $null = $builder.Type("b 1 s s")
+        $null = $builder.AddType("b 1 s s")
         $currentSbcs = 0
         foreach ($file in $sortedFiles) {
             if ($file.Sbcs -ne $currentSbcs) {
-                $null = $builder.Site("sbd=($($file.Sbcs),932)")
+                $null = $builder.AddSite("sbd=($($file.Sbcs),932)")
                 $currentSbcs = $file.Sbcs
             }
-            $null = $builder.Get($file.RemotePath, $file.LocalPath)
+            $null = $builder.AddGet($file.RemotePath, $file.LocalPath)
         }
         $commands = $builder.Build()
 
