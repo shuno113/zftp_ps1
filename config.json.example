@@ -11,9 +11,13 @@
   },
   "extensionMap": {
     "JCLLIB$": "jcl",
-    "SOURCE$": "cbl",
-    "COPY$": "cpy",
-    "MACLIB$": "hlasm",
-    ".*\\.CPRT\\..*SOURCE$": "cbl"
+    "COBOL$": "cbl",
+    "COPYBOOK$": "cpy",
+    "ASM$": "hlasm",
+    "REXX$": "rexx",
+    "PLI$": "pli",
+    "PLINC$": "plinc",
+    "EASYLIB$": "ezt",
+    "CLIST$": "clist"
   }
 }
