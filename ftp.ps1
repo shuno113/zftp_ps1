@@ -71,6 +71,8 @@ Param (
 
     [switch] $Force,
 
+    [switch] $Tree,
+
     [ValidateScript({ $_ -eq 0 -or $_ -ge 30 })]
     [int] $Timeout = 300
 )
@@ -589,6 +591,7 @@ class ZFtpDownloader {
     hidden [string] $OutputPath
     hidden [int] $Sbcs
     hidden [bool] $Force
+    hidden [bool] $Tree
     hidden [System.Management.Automation.PSCmdlet] $Cmdlet
 
     ZFtpDownloader(
@@ -603,6 +606,7 @@ class ZFtpDownloader {
         [int] $sbcs,
         [ZFtpConfig] $config,
         [bool] $force,
+        [bool] $tree,
         [System.Management.Automation.PSCmdlet] $psCmdlet
     ) {
         $this.Client = $client
@@ -616,7 +620,20 @@ class ZFtpDownloader {
         $this.OutputPath = $outputPath
         $this.Sbcs = $sbcs
         $this.Force = $force
+        $this.Tree = $tree
         $this.Cmdlet = $psCmdlet
+    }
+
+    hidden [string] ResolveDsPath([string] $basePath, [string] $dsName) {
+        if ($this.Tree) {
+            $parts = $dsName -split '\.'
+            $result = $basePath
+            foreach ($part in $parts) {
+                $result = Join-Path $result $part
+            }
+            return $result
+        }
+        return Join-Path $basePath $dsName
     }
 
     [void] Run() {
@@ -820,9 +837,17 @@ class ZFtpDownloader {
         }
         foreach ($ds in $datasets.Values) {
             if ($ds.DsOrg -eq "PO") {
-                $dsDir = Join-Path $path $ds.DsName
+                $dsDir = $this.ResolveDsPath($path, $ds.DsName)
                 if (!(Test-Path $dsDir)) {
                     New-Item -ItemType Directory -Path $dsDir -Force | Out-Null
+                }
+            } else {
+                if ($this.Tree) {
+                    $psPath = $this.ResolveDsPath($path, $ds.DsName)
+                    $psDir = Split-Path $psPath
+                    if (!(Test-Path $psDir)) {
+                        New-Item -ItemType Directory -Path $psDir -Force | Out-Null
+                    }
                 }
             }
         }
@@ -837,7 +862,7 @@ class ZFtpDownloader {
             if ($ds.DsOrg -eq "PO") {
                 foreach ($member in $ds.Members) {
                     $remotePath = "$($ds.DsName)($member)"
-                    $localPath = Join-Path (Join-Path $path $ds.DsName) $member
+                    $localPath = Join-Path ($this.ResolveDsPath($path, $ds.DsName)) $member
                     $fileList.Add([PSCustomObject]@{
                         RemotePath = $remotePath
                         LocalPath  = $localPath
@@ -845,7 +870,7 @@ class ZFtpDownloader {
                     })
                 }
             } else {
-                $localPath = Join-Path $path $ds.DsName
+                $localPath = $this.ResolveDsPath($path, $ds.DsName)
                 $fileList.Add([PSCustomObject]@{
                     RemotePath = $ds.DsName
                     LocalPath  = $localPath
@@ -923,12 +948,12 @@ class ZFtpDownloader {
         $total = 0
         foreach ($ds in $datasets.Values) {
             if ($ds.DsOrg -eq "PO") {
-                $dsDir = Join-Path $path $ds.DsName
+                $dsDir = $this.ResolveDsPath($path, $ds.DsName)
                 if (Test-Path $dsDir) {
                     $total += @(Get-ChildItem -Path $dsDir -File).Count
                 }
             } else {
-                $filePath = Join-Path $path $ds.DsName
+                $filePath = $this.ResolveDsPath($path, $ds.DsName)
                 if (Test-Path $filePath) { $total++ }
             }
         }
@@ -936,7 +961,7 @@ class ZFtpDownloader {
         $current = 0
         foreach ($ds in $datasets.Values) {
             if ($ds.DsOrg -eq "PO") {
-                $dsDir = Join-Path $path $ds.DsName
+                $dsDir = $this.ResolveDsPath($path, $ds.DsName)
                 if (!(Test-Path $dsDir)) { continue }
                 $files = @(Get-ChildItem -Path $dsDir -File)
                 foreach ($file in $files) {
@@ -963,7 +988,7 @@ class ZFtpDownloader {
                     }
                 }
             } else {
-                $filePath = Join-Path $path $ds.DsName
+                $filePath = $this.ResolveDsPath($path, $ds.DsName)
                 if (!(Test-Path $filePath)) { continue }
                 $current++
                 Write-Progress -Activity "拡張子判定・文字コード変換" `
@@ -1123,6 +1148,7 @@ $downloader = [ZFtpDownloader]::new(
     $sbcsValue,
     $config,
     [bool]$Force,
+    [bool]$Tree,
     $PSCmdlet
 )
 
