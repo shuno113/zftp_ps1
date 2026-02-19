@@ -520,8 +520,8 @@ class ZFtpExtensionDetector {
         # 1. JCL: 先頭の非空行が // で始まる
         if ($firstNonEmpty -match '^//') { return "jcl" }
 
-        # 2. REXX: 先頭行が /* REXX にマッチ
-        if ($lines.Count -gt 0 -and $lines[0] -match '(?i)/\*\s*REXX') { return "rexx" }
+        # 2. REXX: 先頭行が /* REXX にマッチ（アスタリスク装飾を許容）
+        if ($lines.Count -gt 0 -and $lines[0] -match '(?i)/\*[\s*]*REXX') { return "rexx" }
 
         # 3. COBOL: IDENTIFICATION DIVISION または ID DIVISION を含む
         if ($content -match '(?i)IDENTIFICATION\s+DIVISION|ID\s+DIVISION') { return "cbl" }

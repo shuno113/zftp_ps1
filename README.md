@@ -218,7 +218,7 @@ ftp.bat -HostName "LPAR1" -InputFile in\in_rlscdl.txt
 | 順序 | 種別 | 判定条件 | 拡張子 |
 |---|---|---|---|
 | 1 | JCL | 先頭の非空行が `//` で始まる | .jcl |
-| 2 | REXX | 先頭行が `/* REXX` にマッチ | .rexx |
+| 2 | REXX | 先頭行が `/*` ... `REXX` にマッチ（アスタリスク装飾を許容） | .rexx |
 | 3 | COBOL | `IDENTIFICATION DIVISION` または `ID DIVISION` を含む | .cbl |
 | 4 | PL/I | ラベル付き `PROC`/`PROCEDURE` + `;` | .pli |
 | 5 | EASYTRIEVE | `FILE`/`JOB`/`SORT`/`REPORT` が行頭に複数 | .ezt |
